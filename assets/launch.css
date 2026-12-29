@@ -1,0 +1,25 @@
+body *:not(textarea){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body #text{-webkit-user-select:text;user-select:text}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;pointer-events:none;background:var(--bg);font:32px Manrope;animation:leave .22s .8s both}
+#intro span{position:relative;display:grid;place-items:center;animation:letter .3s var(--delay) both}
+#intro span:before{content:"";position:absolute;background:var(--fg);width:3px;height:var(--size);border-radius:8px;animation:pulse .29s var(--delay) both}
+@keyframes pulse{0%{opacity:1}38%{transform:scaleY(1.55)}100%{opacity:0;transform:scaleY(.08)}}
+@keyframes letter{0%{color:transparent}100%{color:var(--fg)}}
+@keyframes leave{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#intro{display:none}}
+#prefs .segments{gap:0;margin-bottom:12px}
+#prefs .segments button{flex-direction:column;gap:4px;padding:7px 0;font-size:13px;border-radius:18px}
+#prefs .segments svg{width:19px;height:19px}
+#prefs label{min-height:51px}
+.speedLine{font-size:14px;gap:9px}
+.speedLine #speed{width:0;min-width:52px;flex:1}
+#rate{min-width:39px;text-align:right}
+#links{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);gap:8px}
+#links button{font-size:14px;background:none;padding:0;min-height:48px}
+#credits{margin-top:10px}
+#callOptions button{width:100%;margin-top:10px;font-size:16px}
+#home footer{gap:7px}
+#home footer button:not(#recorder):not(#language){min-height:clamp(46px,6.9vh,60px)}
+#home #language,#home #recorder{min-height:40px}
+@media(max-height:650px){#home footer{gap:3px}#home #language,#home #recorder{min-height:34px}}
+@media(orientation:landscape) and (min-width:620px){#home{min-height:440px}}

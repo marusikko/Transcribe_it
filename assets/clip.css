@@ -1,0 +1,67 @@
+#home #recorder,#clip #reset{background:transparent;font-size:15px;min-height:44px;color:var(--sub)}
+#home footer{gap:8px}
+#home{padding-bottom:clamp(10px,2vh,22px)}
+#home h1{margin-top:clamp(20px,5vh,52px)}
+#work .art{flex-direction:column;gap:12px}
+#work #partial{min-height:0;flex:1;font-size:19px;line-height:1.55}
+#work #dust{flex-shrink:0;height:100%}
+#work #partial{box-sizing:border-box;padding:16px;background:var(--soft);border-radius:20px}
+#work #stage,#result h1,#trim h1{margin-top:22px;font-size:clamp(26px,8.5vw,39px)}
+#work .meta{margin:8px 0}
+#work{min-height:540px}
+#clip{margin:auto 0;padding:16px 0}
+#clip .meta{margin:8px 0;font-variant-numeric:tabular-nums}
+#clip #reset{padding:0 6px;text-decoration:underline}
+#clip p{margin:0}
+#wave{position:relative;margin:0 12px;height:clamp(84px,16vh,160px);touch-action:none;cursor:pointer}
+#bars,#savedBars{height:100%;display:flex;align-items:center;justify-content:space-between;pointer-events:none;
+ mask-image:linear-gradient(to right,#000 var(--pos),#0006 var(--pos))}
+#bars b,#savedBars b{background:var(--fg);width:2px;max-width:.66%;border-radius:8px;min-height:2px}
+#savedBars b{max-width:.62%}
+#clip #bars{height:60%;position:absolute;inset:20% 0}
+#clip #wave{height:clamp(74px,12vh,112px)}
+#clip #bounds{border-width:1px}
+#clip #wave [role=slider]:before{width:12px}
+#bounds{position:absolute;inset:0;border:2px solid var(--fg);border-radius:4px;box-shadow:-1px 0 var(--fg);pointer-events:none}
+#wave #seek,#savedTrack #savedSeek{position:absolute;inset:0;appearance:none;width:100%;height:100%;background:transparent;margin:0;touch-action:none;cursor:ew-resize}
+#seek::-webkit-slider-thumb,#savedSeek::-webkit-slider-thumb{appearance:none;width:3px;height:46px;background:var(--fg);border-radius:5px;box-shadow:0 0 0 1px var(--bg)}
+#seek::-webkit-slider-thumb{height:68px}
+#savedTrack{flex:1;min-width:0;height:48px;position:relative}
+#savedTrack .times{display:flex;justify-content:space-between;color:var(--sub);font-variant-numeric:tabular-nums;font-size:12px}
+#result #audioRow{padding-bottom:12px}
+#result #replay{flex:none}
+#replay i{border:8px solid transparent;border-left:13px solid currentColor;border-right:0;margin-left:4px}
+#replay.playing i{border:0;border-left:4px solid;border-right:4px solid;width:12px;height:15px;margin-left:0}
+#history .entry{overflow:hidden;--danger:0;--shift:0px}
+#history .entry button:first-child{touch-action:pan-y;transform:translateX(calc(-1 * var(--shift)));transition:transform .25s ease-out}
+#history .entry button.round{border-radius:50%;min-height:48px;flex-shrink:0;color:color-mix(in srgb,var(--fg),#ed3838 calc(var(--danger)*100%));
+ background:rgba(235,50,45,calc(.14 * var(--danger)));transform:translateX(calc(-.4 * var(--shift)));transition:transform .25s,background .25s,color .25s}
+#history .entry.dragging button{transition:none}
+#history .entry.dragging .round svg{filter:drop-shadow(0 0 5px rgba(245,35,35,var(--danger)))}
+#clearHistory{width:100%;margin-top:24px;color:#bd2525;background:rgba(225,40,40,.08);font-size:16px}
+.dark #clearHistory{color:#ff8989}
+#confirm p{white-space:pre-line;font-size:16px;overflow-wrap:anywhere}
+#confirm #no{width:100%;margin-top:10px}
+#confirm:has(#no:not([hidden])) #yes{background:#c82727;color:white}
+#wave [role=slider]{position:absolute;top:0;bottom:0;transform:translateX(-50%);width:38px;display:grid;place-items:center;cursor:ew-resize}
+#wave [role=slider]:before{content:"";position:absolute;background:var(--fg);width:14px;height:100%;border-radius:5px}
+#wave [role=slider]:after{content:"";position:absolute;width:3px;height:18%;border-radius:3px;background:var(--bg)}
+#leftHandle{margin-left:-7px}
+#rightHandle{margin-left:7px}
+#audioRow{display:flex;gap:10px;margin-top:16px}
+#audioRow button{min-height:48px;font-size:15px}
+
+@media(min-width:620px) and (orientation:landscape){
+ #clip{grid-row:2/4;grid-column:2;align-self:center}
+ #work{min-height:360px}
+ #result{grid-template-rows:auto 1fr auto auto}
+ #result #text{grid-row:2/5}
+ #home{min-height:380px}
+ #home h1{margin:8px 0}
+}
+@media(max-height:600px){
+ #home h1{margin-top:10px}
+ #home footer{gap:3px}
+ #work .art{margin:10px 0}
+}
+#work #partial #text{height:100%;margin:0;min-height:0;display:block}

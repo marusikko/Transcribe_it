@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 316 230">
+<defs>
+ <linearGradient id="top" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#ececea"/></linearGradient>
+ <linearGradient id="side"><stop stop-color="#d7d7d4"/><stop offset=".344" stop-color="#cececb"/><stop offset=".386" stop-color="#aeaeac"/><stop offset="1" stop-color="#bdbdbb"/></linearGradient>
+ <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#101010"/><stop offset="1" stop-color="#383838"/></linearGradient>
+ <pattern id="grid" width="4.6" height="4.6" patternUnits="userSpaceOnUse"><circle cx="2.3" cy="2.3" r="1.3" fill="#373735"/></pattern>
+ <g id="body"><rect width="118" height="184" rx="14" stroke-width=".8"/></g>
+ <g id="shell" transform="matrix(.96 .49 -.89 .57 177 12)"><use href="#body"/></g>
+ <g id="key"><rect width="21" height="25" rx="4" x="-2.7" y="3" fill="#afafac" stroke="#969693"/><rect width="21" height="25" rx="4" fill="white" stroke="#aaa"/></g>
+ <g id="screw"><circle r="2" fill="#b4b4b2"/><path d="M-1 1L1 -1" stroke="#777" stroke-width=".9"/></g>
+ <path id="star" d="M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12Z"/>
+</defs>
+<use href="#shell" transform="translate(-8 33)" fill="#161615" opacity=".09"/>
+<use href="#shell" transform="translate(-2 28)" fill="#161615" opacity=".09"/>
+<use href="#shell" transform="translate(0 23)" fill="url(#side)" stroke="#888"/>
+<path d="M21 117v22q0 5 9 10l86 43q12 6 25 -2l133 -85q8 -5 8 -11V72" fill="url(#side)" stroke="#90908e" stroke-width=".9"/>
+<path d="M21 130q0 5 9 10l86 43q12 6 25 -2l133 -85q8 -5 8 -11" fill="none" stroke="#969694" stroke-width=".7"/>
+<use href="#shell" transform="translate(0 8)" fill="#dadad9" stroke="#aaa"/>
+<path d="M21 117v8q0 5 9 10l86 43q12 6 25 -2l133 -85q8 -5 8 -11V72" fill="#e1e1df"/>
+<use href="#shell" fill="url(#top)" stroke="#858583"/>
+<g transform="matrix(.96 .49 -.89 .57 177 12)">
+ <rect x="3" y="3" width="112" height="178" rx="12" fill="none" stroke="#fff" stroke-width="2"/>
+ <rect x="13" y="10" width="92" height="36" rx="5" fill="url(#grid)"/>
+ <use href="#screw" x="8" y="12"/><use href="#screw" x="110" y="12"/>
+ <rect x="10" y="52" width="98" height="63" rx="8" fill="#ccc" stroke="#9e9e9c"/>
+ <rect x="12" y="54" width="94" height="59" rx="6" fill="url(#glass)"/>
+ <path d="M17 76v4m4 -6v8m4 -5v2m4 -5v8m4 -11v14m4 -17v20m4 -15v10m4 -14v18m4 -23v28m4 -19v10m4 -17v24m4 -31v38m4 -29v20m4 -14v8m4 -12v16m4 -19v22m4 -16v10m4 -8v6m4 -9v12m4 -8v4m4 -5v6m4 -4v2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+ <path d="M19 103H98" stroke="#777" stroke-width="1.3"/><path d="M19 103H57" stroke="white" stroke-width="1.3"/><circle cx="57" cy="103" r="2.6" fill="white"/>
+ <rect x="13" y="125" width="92" height="35" rx="7" fill="#c6c6c3"/>
+ <g transform="translate(19 126)" stroke-width=".65">
+  <use href="#key"/><use href="#key" x="22"/><use href="#key" x="44"/><use href="#key" x="66"/>
+  <rect x="22" width="21" height="25" rx="4" fill="#222"/>
+  <path d="M6 12l5 -4v8zM11 12l5 -4v8z M51 8h7v8h-7zM82 12l-5 -4v8zM77 12l-5 -4v8z" fill="#202020"/>
+  <circle cx="32.5" cy="12" r="4.3" fill="#fafafa"/>
+ </g>
+ <use href="#screw" x="11" y="172"/><use href="#screw" x="107" y="172"/>
+ <path d="M44 172h30" stroke="#aaa" stroke-width="2.6" stroke-linecap="round"/>
+</g>
+<g transform="matrix(1 -.64 0 1 155 166)">
+ <rect x="0" y="0" width="35" height="7" rx="3" fill="#505050"/>
+ <rect x="4" y="-1" width="19" height="8" rx="2" fill="#fafafa" stroke="#aaa"/>
+ <path d="M9 1v4m3 -4v4m3 -4v4m3 -4v4" stroke="#bbb"/>
+ <circle cx="88" cy="4" r="5" fill="#555" stroke="#eee" stroke-width="2"/><circle cx="88" cy="4" r="3" fill="#171717"/>
+</g>
+<g transform="matrix(1 .5 0 1 46 144)"><rect width="43" height="6" rx="3" fill="#999"/><rect x="2" y="1" width="39" height="4" rx="2" fill="#343434"/></g>
+<use href="#star" x="75" y="53"/><use href="#star" transform="translate(58 67) scale(.5)"/><use href="#star" transform="translate(253 151) scale(.72)"/>
+</svg>

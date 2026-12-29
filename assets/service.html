@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8">
+<script src="pipeline.js"></script>
+<script>
+const job={abort:new AbortController()};
+decodeAudio(job,JSON.parse(Engine.params()),piece=>Engine.piece(JSON.stringify(piece),piece.percent))
+  .then(()=>Engine.done(true),()=>Engine.done(false));
+</script>

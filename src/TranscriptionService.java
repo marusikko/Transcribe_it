@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.*;
+import android.webkit.*;
 
 // All state changes run on the main looper. Only Android draws the status chip.
 public final class TranscriptionService extends Service {
@@ -18,7 +19,55 @@ public final class TranscriptionService extends Service {
         scheduled=false;
         if(current==this) getSystemService(NotificationManager.class).notify(ID,notification());
     };
-    static void prepare(boolean hidden){background=hidden;percent=0;}
+    private static MainActivity.Session owner;
+    private PowerManager.WakeLock lock;
+    private WebView engine;
+    static void prepare(MainActivity.Session s){owner=s;background=!s.visible;percent=0;}
+    static void detach(MainActivity.Session s){if(owner==s)owner=null;}
+
+    // This WebView is only a local WASM host. The Activity never schedules audio blocks.
+    private void runModel(MainActivity.Session s,String config){
+        lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                getPackageName()+":TinyASR");
+        lock.acquire(6L*60*60*1000);
+        WebView view=engine=new WebView(this);
+        view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,false);
+        view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setAllowFileAccess(false);
+        view.getSettings().setAllowContentAccess(false);
+        view.setWebViewClient(s);
+        view.addJavascriptInterface(new Object(){
+            @JavascriptInterface public String params(){return config;}
+            @JavascriptInterface public void piece(String data,int value){
+                handler.post(()->{
+                    if(engine!=view||owner!=s)return;
+                    progress(value);
+                    s.send("piece",data);
+                });
+            }
+            @JavascriptInterface public void done(boolean ok){
+                handler.post(()->{
+                    if(engine!=view||owner!=s)return;
+                    releaseEngine();
+                    if(ok)s.send("complete","");
+                    else s.send("error","Не удалось обработать аудио. Проверьте свободную память и Android System WebView.");
+                    s.endProcessing();
+                });
+            }
+        },"Engine");
+        view.loadUrl(MainActivity.ORIGIN+"service.html");
+    }
+    private void releaseEngine(){
+        if(lock!=null&&lock.isHeld())lock.release();
+        if(engine!=null){engine.destroy();engine=null;}
+    }
+    @Override public void onTimeout(int id,int type){
+        if(owner!=null){
+            owner.send("error","Android ограничил время обработки. Выберите более короткий фрагмент.");
+            owner.endProcessing();
+        }
+        stopSelf();
+    }
     static void visibility(boolean hidden){
         background=hidden;
         if(current!=null)current.refresh(0);
@@ -44,6 +93,13 @@ public final class TranscriptionService extends Service {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC;
             startForeground(ID,notification(),type);
         }else startForeground(ID,notification());
+        releaseEngine();
+        if(owner==null)stopSelf();
+        else try{runModel(owner,intent.getStringExtra("params"));}
+        catch(RuntimeException e){
+            owner.send("error","Не удалось запустить TinyASR.");
+            owner.endProcessing();
+        }
         return START_NOT_STICKY;
     }
     private Notification notification(){
@@ -69,6 +125,7 @@ public final class TranscriptionService extends Service {
     }
     @Override public void onDestroy(){
         handler.removeCallbacks(publish);
+        releaseEngine();
         if(current==this)current=null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();

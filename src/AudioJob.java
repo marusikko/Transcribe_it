@@ -11,22 +11,6 @@ final class AudioJob {
     final File output;
     volatile boolean cancelled, stopped, paused;
     final boolean mic;
-    android.media.projection.MediaProjection projection;
-    private AudioRecord playback(){
-        AudioPlaybackCaptureConfiguration config=new AudioPlaybackCaptureConfiguration.Builder(projection)
-            .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME)
-            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).build();
-        return new AudioRecord.Builder().setAudioPlaybackCaptureConfig(config)
-            .setAudioFormat(new AudioFormat.Builder().setSampleRate(16000).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(16384).build();
-    }
-    static void mix(byte[] mic,byte[] media,int n){
-        for(int i=0;i+1<n;i+=2){
-            int a=(mic[i]&255)|(mic[i+1]<<8), b=(media[i]&255)|(media[i+1]<<8);
-            int sample=Math.max(-32768,Math.min(32767,a+b));
-            mic[i]=(byte)sample;mic[i+1]=(byte)(sample>>8);
-        }
-    }
     interface Listener {
         void level(double rms, long samples);
         void progress(int percent);
@@ -47,33 +31,25 @@ final class AudioJob {
         int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord audio = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 8192));
-        AudioRecord system=null;
         try {
-            if(projection!=null)system=playback();
-            byte[] media=new byte[1280];
             byte[] data = new byte[1280];
             long samples = 0;
             boolean active = false;
             while (!cancelled && !stopped) {
                 if (paused) {
-                    if (active) {audio.stop();if(system!=null)system.stop();}
+                    if (active) {audio.stop();}
                     active = false;
                     Thread.sleep(25);
                     continue;
                 }
                 if (!active) {
                     audio.startRecording();
-                    if(system!=null)system.startRecording();
                     if (audio.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IOException();
                     active = true;
                 }
                 int n = audio.read(data, 0, data.length);
                 if (n <= 0) throw new IOException("AudioRecord " + n);
-                if(system!=null){
-                    int nr=system.read(media,0,n,AudioRecord.READ_NON_BLOCKING);
-                    if(nr<0)throw new IOException("Playback capture failed");
-                    mix(data,media,nr);
-                }
+
                 if (paused) continue;
                 out.write(data, 0, n);
                 samples += n/2;
@@ -84,7 +60,7 @@ final class AudioJob {
                 }
                 listener.level(Math.sqrt(power / (n/2)) / 32768, samples);
             }
-        } finally { audio.release();if(system!=null)system.release(); }
+        } finally { audio.release(); }
     }
 
     private void decode(Context context, Uri uri, OutputStream out, Listener listener) throws Exception {

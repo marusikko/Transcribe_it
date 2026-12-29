@@ -17,9 +17,17 @@ body #text{-webkit-user-select:text;user-select:text}
 #links{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);gap:8px}
 #links button{font-size:14px;background:none;padding:0;min-height:48px}
 #credits{margin-top:10px}
-#callOptions button{width:100%;margin-top:10px;font-size:16px}
+
 #home footer{gap:7px}
 #home footer button:not(#recorder):not(#language){min-height:clamp(46px,6.9vh,60px)}
 #home #language,#home #recorder{min-height:40px}
 @media(max-height:650px){#home footer{gap:3px}#home #language,#home #recorder{min-height:34px}}
 @media(orientation:landscape) and (min-width:620px){#home{min-height:440px}}
+
+#home h1 b{display:inline-block;position:relative;font-weight:inherit;white-space:nowrap}
+#home{position:relative}
+#home header{position:relative;z-index:1}
+#titleDust{position:absolute;inset:0 0 auto;height:100%;pointer-events:none}
+#toast{z-index:20;text-align:center;box-shadow:0 4px 20px #0002}
+dialog #toast{top:12px;bottom:auto;margin:0}
+@media(prefers-reduced-motion:reduce){#titleDust{display:none}}

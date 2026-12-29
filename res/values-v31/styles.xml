@@ -1,0 +1,6 @@
+<resources>
+    <style name="App" parent="AppBase">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/blank_splash</item>
+        <item name="android:windowSplashScreenBackground">@color/startup</item>
+    </style>
+</resources>

@@ -22,8 +22,7 @@ public class RecordTile extends TileService {
         launch();
     }
     private void launch(){
-        boolean mixed=this instanceof PhoneTile;
-        if(Build.VERSION.SDK_INT>=34)startActivityAndCollapse(QuickWidget.button(this,mixed));
-        else startActivityAndCollapse(new Intent(this,QuickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("mixed",mixed));
+        if(Build.VERSION.SDK_INT>=34)startActivityAndCollapse(QuickWidget.button(this));
+        else startActivityAndCollapse(new Intent(this,QuickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }

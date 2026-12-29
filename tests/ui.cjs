@@ -37,15 +37,19 @@ const levels=Array.from({length:108},(_,i)=>{
  await page.goto('https://appassets.androidplatform.net/index.html');
  await page.evaluate(()=>document.fonts.ready);
  await page.waitForSelector('#intro',{state:'detached'});
+ await shot('title-wave');
+ await page.waitForTimeout(1700);
  await shot('home');
- await page.click('#phoneMode');await page.waitForSelector('#calls');
- await page.click('#dismiss');
  await page.click('[data-open=prefs]');
  await page.click('[data-theme=dark]');
  await shot('settings');
  await page.click('#updates');
- await page.evaluate(()=>receive('update','available:1.6'));
- await page.click('#updates');await page.evaluate(()=>receive('update','ready:1.6'));
+ for(const [status,label] of [['error','Не удалось проверить'],['latest:1.7','последняя версия'],['available:1.8','Доступна новая версия']]){
+   await page.evaluate(s=>receive('update',s),status);
+   assert.ok((await page.locator('dialog #toast.visible').innerText()).includes(label));
+ }
+ await shot('update-status');
+ await page.click('#updates');await page.evaluate(()=>receive('update','ready:1.8'));
  await page.click('#updates');
  assert.deepEqual(await page.evaluate(()=>calls.filter(c=>['check','download','install'].includes(c[0])).map(c=>c[0])),['check','download','install']);
  assert.equal(await page.locator('#prefs').innerText().then(s=>s.includes('TinyASR')),false);

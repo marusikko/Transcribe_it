@@ -38,7 +38,7 @@ final class Updates {
                 verified=false;
                 if(name.equals("check"))check();
                 else if(name.equals("download")&&url!=null)download();
-            }catch(Exception e){session.send("update","error");}
+            }catch(Exception e){session.send("update",name.equals("check")?"error":"failed");}
             finally{busy=false;}
         },"Release check").start();
     }

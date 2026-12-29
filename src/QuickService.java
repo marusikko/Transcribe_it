@@ -16,23 +16,12 @@ public final class QuickService extends Service {
         try {
             NotificationManager nm=getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("mic","Запись",NotificationManager.IMPORTANCE_LOW));
-            Intent consent=intent.getParcelableExtra("consent");
             Notification n=new Notification.Builder(this,"mic")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now).setOngoing(true)
-                .setContentTitle(consent==null?"Идёт запись":"Микрофон и звук телефона").setContentText("Нажмите, чтобы завершить и получить текст")
+                .setContentTitle("Идёт запись").setContentText("Нажмите, чтобы завершить и получить текст")
                 .setContentIntent(QuickWidget.button(this)).setUsesChronometer(true).build();
-            if(Build.VERSION.SDK_INT>=30)startForeground(23,n,128|(consent==null?0:32));
-            else if(Build.VERSION.SDK_INT==29)startForeground(23,n,consent==null?0:32);
-            else startForeground(23,n);
+            startForeground(23,n);
             AudioJob j=new AudioJob(this,true);
-            if(consent!=null){
-                j.projection=getSystemService(android.media.projection.MediaProjectionManager.class)
-                    .getMediaProjection(Activity.RESULT_OK,consent);
-                if(j.projection==null)throw new IllegalStateException();
-                j.projection.registerCallback(new android.media.projection.MediaProjection.Callback(){
-                    @Override public void onStop(){j.stopped=true;}
-                },main);
-            }
             active=j;
             if(screen!=null)screen.acceptQuick();
             RecordTile.sync();
@@ -59,7 +48,6 @@ public final class QuickService extends Service {
             j.stopped=true;
         } catch(Exception ignored) {}
         main.post(()->{
-            if(j.projection!=null)j.projection.stop();
             if(j.stopped&&!j.cancelled&&j.output.length()>=3200)pending=j;
             if(pending!=j){j.output.delete();if(!j.cancelled)error();}
             if(active==j)active=null;

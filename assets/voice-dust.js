@@ -88,6 +88,9 @@ SOFTWARE.
           .text {overflow:hidden;transition:height .25s ease-out}
           .row>div:last-child {position:absolute;bottom:15px;right:5%;opacity:.8}
           .trace {height:152px}
+          :host([headline]) .panel{inset:0;padding:0;box-shadow:none;background:none;border-radius:0}
+          :host([headline]) .trace{inset:0;height:100%;width:100%;filter:none}
+          :host([headline]) .row{display:none}
           @media(prefers-reduced-motion:reduce){.text{transition:none}}
         </style>
         <div class="panel">
@@ -197,6 +200,7 @@ SOFTWARE.
 
     // Host owns the clock, media and controls. Sending the same state redraws the same frame.
     render(frame) {
+      if(this.hasAttribute('headline'))return;
       this.state = {...this.state,...frame};
       if (!this.isConnected || !this.trace.w) return;
       const {text,seconds,level,progress,action,playing} = this.state;
@@ -332,6 +336,30 @@ SOFTWARE.
     }
 
     // A fixed grid carries the voice. Only small sparks leave its crest.
+    // The title uses the transcription wave, with its crest facing down.
+    headline(t,rows,progress,level) {
+      const {w,h}=this.trace;
+      if(!w||!h)return;
+      const c=this.trace.getContext('2d');
+      c.clearRect(0,0,w,h);
+      if(!level||this.motion.matches)return;
+      const step=rows[0].height;
+      const lines=[{size:rows[0].width,start:0},{size:rows[1].width,start:rows[0].width}];
+      const total=lines[0].size+lines[1].size;
+      this.layoutData={lines,step,total,width:w};
+      this.first=this.current=0;
+      this.lineX=rows[0].left;
+      this.lineY=h-rows[0].top-step/2;
+      this.cursor=progress*total;
+      this.speed=total/1.35;
+      this.accent=level;
+      this.state.pull=clamp((1-progress)*5);
+      this.state.flightTime=t;
+      c.save();
+      this.wave(t,level,false);
+      c.restore();
+    }
+
     // All three styles share the voice envelope and landing times.
     wave(t,level,still) {
       const {w,h} = this.trace, c = this.trace.getContext('2d');
@@ -339,7 +367,8 @@ SOFTWARE.
       const ascii = variant === 'ascii', tiles = variant === 'tiles';
       const pitch = tiles ? Math.max(5.6,w/72) : Math.max(ascii ? 5 : 4.2,w/(ascii ? 94 : 88));
       const dy = ascii ? pitch*1.72 : pitch;
-      const cols = Math.max(1,Math.floor(w*.415/pitch));
+      const headline=this.hasAttribute('headline');
+      const cols = Math.max(1,Math.floor(w*(headline?.5:.415)/pitch));
       const pull = still || this.state.waiting ? 0 : clamp(this.state.pull ?? 1)*clamp(level*3);
       const beat = this.accent;
       if (level<.01) t=0;
@@ -395,12 +424,14 @@ SOFTWARE.
           const sparkle = clamp((light+.075*beat+.065*band-.56)*7);
           const strength = clamp(height-j-.12)*clamp(1.27-Math.abs(x))*(.14+.86*Math.sqrt(level));
           if (strength<.01) continue;
-          const py = h-dy*(j+.74)-dy*.1*band*beat;
+          const depth=dy*(j+(headline?.48:.74))+dy*.1*band*beat;
+          const py=headline?depth:h-depth;
           if (ascii) {
             // Keep the type lit. Only the silhouette and silence fade the ink.
             // Let the halo carry the beat without blinking out individual letters.
             const coverage = clamp((height-j-.12)*7)*clamp((1-Math.abs(x))*12);
             c.globalAlpha = coverage*(.16+.84*clamp(level*6))*(.94+.06*light);
+            if(headline)c.globalAlpha*=.32+.68*clamp(1-py/(amplitude+.01));
             if (!still) this.glint(c,px,py,pitch*(1.24+.5*sparkle),.24+.43*sparkle+.13*beat);
             const density = clamp(.06+strength*.53+light*.2+.30*noise(id+Math.floor((tick+noise(id)*5)/3)));
             const glyph = glyphs[Math.floor(density*(glyphs.length-1))];
@@ -442,7 +473,8 @@ SOFTWARE.
           if (row<0) row=lines.length-1;
           if (row<this.first || row>this.first+1) continue;
           const x1 = this.lineX+Math.min(pos-lines[row].start,width-step*.12);
-          const y1 = this.lineY+step*(row-this.first);
+          const downward=this.hasAttribute('headline');
+          const y1 = this.lineY+(downward?-step:step)*(row-this.first);
           const source = tops && tops[Math.floor((i+.5)*tops.length/count)];
           const x0 = source ? source[0] : center+w*(.09*(noise(k+15)-.5)+.15*(noise(id+12)-.5));
           const y0 = source ? source[1] : Math.max(y1+step*.64,crest+pitch*(noise(id+32)*2-.45));
@@ -452,7 +484,7 @@ SOFTWARE.
             const v=1-u;
             const x=x0+(x1-x0)*u*(.54+.46*u)+spread*3*u*v;
             const y=y0*v*v*v+3*v*v*u*(y0-lift)+3*v*u*u*(y1-lift*.35)+y1*u*u*u;
-            return [x,y+spread*.33];
+            return [x,(downward?this.trace.h-y:y)+spread*.33];
           };
           const [x,y] = point(age);
           const light = noise(id+127);

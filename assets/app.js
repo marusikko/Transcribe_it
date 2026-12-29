@@ -15,6 +15,8 @@ const dialog = one('dialog'), dust = $('dust'), progress = one('progress');
 const time = s => [Math.floor(s/60),Math.floor(s%60)].map(n=>String(n).padStart(2,'0')).join(':');
 function toast(message) {
   clearTimeout(timer);
+  const host=dialog.open?dialog:document.body;
+  if($('toast').parentNode!==host)host.append($('toast'));
   $('toast').textContent = message;
   $('toast').classList.add('visible');
   timer = setTimeout(()=>$('toast').classList.remove('visible'),3500);
@@ -30,8 +32,10 @@ function show(id) {
 function applyTheme() {
   const dark = options.theme==='auto' ? (typeof Phone.isDark==='function' ? Phone.isDark() : night.matches) : options.theme==='dark';
   document.documentElement.classList.toggle('dark',dark);
-  dust.setAttribute('theme',dark?'dark':'light');
-  dust.setAttribute('accent-color',dark?'#fafafa':'#303030');
+  for(const component of [dust,$('titleDust')]){
+    component.setAttribute('theme',dark?'dark':'light');
+    component.setAttribute('accent-color',dark?'#fafafa':'#303030');
+  }
   all('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===options.theme)));
   action('theme',dark?'dark':'light');
 }
@@ -288,7 +292,7 @@ function cancel() {
 function fail(message) {cancel();show('home');toast(message);}
 let inBackground=false;
 function updateStatus(label,percent) {
-  if(run?.processing && percent!=null)action('percent',percent);
+  if(typeof Phone.isDark!=='function' && run?.processing && percent!=null)action('percent',percent);
   $('status').textContent=label;
   $('percent').textContent=percent==null?'':percent+'%';
   progress.value=percent||0;
@@ -402,71 +406,46 @@ async function transcribe(bytes,base=0) {
   if(!r)return;
   r.duration=bytes/32000;
   r.processing=true;
-  action('processing');
-  const get=async name=>{
-    const response=await fetch(name,{signal:r.abort.signal,cache:'no-store'});
-    if(!response.ok)throw Error(name);
-    return response.arrayBuffer();
-  };
+  if(inBackground)skip();
+  const params={bytes,base,lang:options.lang};
+  updateStatus('Подготовка TinyASR');
+  if(typeof Phone.isDark==='function')return action('processing',JSON.stringify(params));
   try {
-    updateStatus('Подготовка TinyASR');
-    const blob=new Blob([await get('engine.js')],{type:'application/javascript'});
-    const url=URL.createObjectURL(blob);
-    if(run!==r){URL.revokeObjectURL(url);return;}
-    r.worker=new Worker(url);
-    URL.revokeObjectURL(url);
-    const call=(data,transfer=[])=>new Promise((resolve,reject)=>{
-      r.worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
-      r.worker.onerror=e=>reject(Error(e.message));
-      r.worker.postMessage(data,transfer);
-    });
-    const [wasm,pack,vad,para]=await Promise.all(['tinyasr.wasm','en-ru-uk.tzf.gz','silero_vad.onnx.gz','tinypar.tpar.gz'].map(get));
-    await call({wasm,pack,vad,para,lang:options.lang},[wasm,pack,vad,para]);
-    for(let offset=0;offset<bytes && run===r;) {
-      let pcm=await get('pcm?offset='+(base+offset));
-      if(pcm.byteLength>bytes-offset)pcm=pcm.slice(0,bytes-offset);
-      if(!pcm.byteLength)throw Error('Empty PCM');
-      offset+=pcm.byteLength;
-      if(!r.skip) {
-        const s=new Int16Array(pcm);
-        for(let i=0;i<s.length;i+=640) {
-          let sum=0;
-          const n=Math.min(640,s.length-i);
-          for(let j=i;j<i+n;j++)sum+=s[j]*s[j];
-          r.levels.push(Math.sqrt(sum/n)/32768);
-        }
-      }
-      const {text,words}=await call({pcm,last:offset>=bytes},[pcm]);
-      if(run!==r)return;
-      updateStatus('Аудио · '+time(r.duration), Math.floor(100*offset/bytes));
-      r.text+=text;
-      if(r.skip) {
-        const el=$('text'), pin=el.scrollTop+el.clientHeight>=el.scrollHeight-20;
-        el.value+=text;
-        if(pin)el.scrollTop=el.scrollHeight;
-      } else enqueue(r,words);
-    }
-    if(run!==r)return;
-    r.worker.terminate();
-    r.worker=null;
+    await decodeAudio(r,params,p=>appendPiece(r,p));
+    r.worker?.terminate();
+    if(run===r)completed(r);
+  } catch(e) {if(run===r)fail(String(e));}
+}
+function appendPiece(r,{text,words,levels,percent}){
+  if(!r.skip&&!inBackground)r.levels.push(...levels);
+  updateStatus('Аудио · '+time(r.duration), percent);
+  r.text+=text;
+  if(r.skip) {
+    const el=$('text'), pin=el.scrollTop+el.clientHeight>=el.scrollHeight-20;
+    el.value+=text;
+    if(pin)el.scrollTop=el.scrollHeight;
+  } else if(!inBackground)enqueue(r,words);
+
+}
+function completed(r){
     if(!r.text.trim())return fail('Речь не найдена. Проверьте язык и громкость записи.');
     r.done=true;
     action("processed");
     if(r.skip||inBackground)return finish();
     $('stage').textContent='Готово.';
     updateStatus('Показываю текст',100);
-  } catch(e) {
-    if(run===r){console.error(e);fail('Не удалось запустить TinyASR. Проверьте свободную память и Android System WebView.');}
-  }
+
 }
 function receive(type,value) {
   switch(type) {
+    case 'piece':if(run?.processing)appendPiece(run,JSON.parse(value));break;
+    case 'complete':if(run?.processing)completed(run);break;
     case 'background':
       inBackground=value==='1';
-      if(inBackground&&run?.done)finish();
+      if(inBackground&&run?.processing)skip();
       break;
     case 'theme':applyTheme();break;
-    case 'record':startRecord();if(value==='mixed')one('#record .lang').textContent='Микрофон + телефон';break;
+    case 'record':startRecord();break;
     case 'pause':setPaused(true);break;
     case 'level':
       if(recording&&!recording.paused) {

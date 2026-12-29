@@ -16,7 +16,7 @@ import java.util.concurrent.*;
 import java.util.zip.GZIPInputStream;
 
 public final class MainActivity extends Activity {
-    private static final String ORIGIN = "https://appassets.androidplatform.net/";
+    static final String ORIGIN = "https://appassets.androidplatform.net/";
     private static final int PICK = 10, MIC = 11, SAVE = 12;
     private Session session;
     static volatile boolean busy;
@@ -29,6 +29,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         session = (Session)getLastNonConfigurationInstance();
+        if(session==null && QuickService.screen!=null && QuickService.screen.host==null)
+            session=QuickService.screen;
         if (session == null) session = new Session(this);
         session.host = this;
         QuickService.screen=session;
@@ -65,7 +67,7 @@ public final class MainActivity extends Activity {
             session.host = null;
             session.wrapper.setBaseContext(getApplicationContext());
         }
-        if (!isChangingConfigurations()) {
+        if (!isChangingConfigurations() && !(session.processing && !isFinishing())) {
             if(QuickService.screen==session)QuickService.screen=null;
             session.closed = true;
             session.cancelJob();
@@ -124,13 +126,13 @@ public final class MainActivity extends Activity {
             if(loaded)send("background",front?"0":"1");
             if(processing)TranscriptionService.visibility(!front);
         }
-        void startProcessing(){
+        void startProcessing(String params){
             if(processing||job==null)return;
             processing=true;
-            TranscriptionService.prepare(!visible);
+            TranscriptionService.prepare(this);
             try {
-                context.startForegroundService(new Intent(context,TranscriptionService.class));
-            }catch(RuntimeException e){send("toast","Для обработки оставьте приложение открытым");}
+                context.startForegroundService(new Intent(context,TranscriptionService.class).putExtra("params",params));
+            }catch(RuntimeException e){endProcessing();send("error","Не удалось запустить службу. Откройте приложение и повторите попытку.");}
         }
         String recorderFolder(){
             String brand = Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
@@ -146,7 +148,7 @@ public final class MainActivity extends Activity {
                 if(displayed!=current){
                     displayed=current;
                     keepAwake(true);
-                    send("record",current.projection==null?"mic":"mixed");
+                    send("record","mic");
                     if(current.paused)send("pause","");
                 }
                 return;
@@ -238,7 +240,7 @@ public final class MainActivity extends Activity {
         void endProcessing(){
             if(processing){
                 processing=false;
-                TranscriptionService.visibility(false);
+                TranscriptionService.detach(this);
                 context.stopService(new Intent(context,TranscriptionService.class));
             }
         }
@@ -310,7 +312,7 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void action(String name,String value) {
             main.post(() -> {
-                if (closed || host == null) return;
+                if (closed || (host == null && !java.util.Arrays.asList("archive","clear","processed").contains(name))) return;
                 try {
                     switch (name) {
                         case "support":
@@ -325,9 +327,7 @@ public final class MainActivity extends Activity {
                             web.performHapticFeedback("tick".equals(value) ? HapticFeedbackConstants.CLOCK_TICK :
                                     HapticFeedbackConstants.VIRTUAL_KEY); break;
                         case "mic":
-                        case "mixed":
-                            host.startActivity(new Intent(host,QuickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                               .putExtra("mixed",name.equals("mixed")));
+                            host.startActivity(new Intent(host,QuickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                             break;
                         case "pause": if(displayed!=null)displayed.paused="1".equals(value);break;
                         case "stop": if(displayed!=null)displayed.stopped=true;break;
@@ -341,7 +341,7 @@ public final class MainActivity extends Activity {
                             endProcessing();
                             break;
                         case "processing":
-                            startProcessing();
+                            startProcessing(value);
                             if(Build.VERSION.SDK_INT>=33 && visible &&
                                 host.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
                                 && !context.getSharedPreferences("ui",MODE_PRIVATE).getBoolean("asked",false)){
@@ -349,7 +349,6 @@ public final class MainActivity extends Activity {
                                 host.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},14);
                             }
                             break;
-                        case "percent":TranscriptionService.progress(Integer.parseInt(value));break;
                         case "peaks": {
                             File audio=saved(value);
                             worker.execute(()->{
@@ -373,13 +372,12 @@ public final class MainActivity extends Activity {
                             File f=saved(value);
                             if(f.exists()&&!f.delete())send("toast","Не удалось удалить аудио");
                             break;
-                        case "calls":
                         case "recorder":
                             host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*")
                                 .putExtra(Intent.EXTRA_LOCAL_ONLY,true)
                                 .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
-                                  android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",name.equals("calls")?"primary:Sounds/CallRecord":recorderFolder())),PICK);
+                                  android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",recorderFolder())),PICK);
                             break;
                         case "pick":
                             host.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)

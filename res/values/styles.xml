@@ -1,6 +1,6 @@
 <resources>
-    <style name="App" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F7F7F6</item>
+    <style name="AppBase" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/startup</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#171717</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -8,4 +8,5 @@
         <item name="android:statusBarColor">#F7F7F6</item>
         <item name="android:navigationBarColor">#F7F7F6</item>
     </style>
+    <style name="App" parent="AppBase"/>
 </resources>

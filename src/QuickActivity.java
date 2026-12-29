@@ -27,19 +27,8 @@ public final class QuickActivity extends Activity {
         } else begin();
     }
     private void begin(){
-        if(getIntent().getBooleanExtra("mixed",false)){
-            if(Build.VERSION.SDK_INT<29){Toast.makeText(this,"Нужен Android 10 или новее",Toast.LENGTH_LONG).show();finish();return;}
-            startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),5);
-        }else launch(null);
-    }
-    @Override protected void onActivityResult(int request,int result,Intent data){
-        super.onActivityResult(request,result,data);
-        if(request==5&&result==RESULT_OK&&data!=null)launch(data);
-        else finish();
-    }
-    private void launch(Intent consent) {
         try {
-            startForegroundService(new Intent(this,QuickService.class).putExtra("consent",consent));
+            startForegroundService(new Intent(this,QuickService.class));
             waitForStart(40);
         } catch(Exception e) { unavailable(); }
     }

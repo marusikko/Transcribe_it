@@ -155,6 +155,26 @@ const levels=Array.from({length:108},(_,i)=>{
  await page.waitForSelector('#result',{timeout:15000});
  assert.match(await page.inputValue('#text'),/погода/i);
  assert.ok(await page.evaluate(()=>calls.some(c=>c[0]==='percent'&&c[1]==='100') && calls.some(c=>c[0]==='processed')));
+ // Capture a real TinyASR cursor, then destroy the page and restore only the draft.
+ const full=await page.inputValue('#text');
+ const draft=await page.evaluate(async bytes=>{
+   const r={abort:new AbortController()}, pieces=[];
+   await decodeAudio(r,{bytes,base:0,lang:'ru'},p=>pieces.push(p));
+   r.worker.terminate();
+   return {id:1234567890123,bytes,base:0,lang:'ru',mic:false,archive:false,
+     offset:pieces[0].offset,text:pieces[0].text};
+ },samples.length);
+ await page.reload();
+ await page.evaluate(d=>{Phone.drafts=()=>JSON.stringify([d]);},draft);
+ await page.click('[data-open=history]');
+ await page.locator('.entry').filter({hasText:'Черновик'}).locator('button').first().click();
+ assert.equal(await page.inputValue('#text'),draft.text);
+ assert.equal(await page.locator('#text').evaluate(x=>x.readOnly),true);
+ await page.click('#resume');
+ await page.waitForSelector('#result',{timeout:20000});
+ assert.equal(await page.inputValue('#text'),full);
+ assert.equal(await page.evaluate(()=>historyItems().filter(x=>x.id===1234567890123).length),1);
+ assert.ok(await page.evaluate(()=>calls.some(c=>c[0]==='dropDraft')));
  assert.deepEqual(errors,[]);
  console.log(await page.inputValue('#text'),'UI OK');
  } finally {await browser.close();}

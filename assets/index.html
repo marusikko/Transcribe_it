@@ -83,7 +83,7 @@
  <input id="savedSeek" type="range" min="0" step="1" value="0" aria-label="Позиция в записи">
  <div class="times"><span id="currentTime"></span><span id="totalTime"></span></div></div><button id="erase" class="round" aria-label="Удалить аудио"><svg><use href="#bin"/></svg></button></div>
  <textarea id="text" aria-label="Распознанный текст"></textarea>
- <footer><button class="primary" id="copyText"><svg><use href="#copy"/></svg>Скопировать</button>
+ <footer><button class="primary" id="resume" hidden>Продолжить транскрипцию</button><button class="primary" id="copyText"><svg><use href="#copy"/></svg>Скопировать</button>
  <button id="save"><svg><use href="#download"/></svg>Сохранить TXT</button></footer>
 </section>
 </main>
@@ -99,6 +99,7 @@
  <label>Виброотклик<input type="checkbox" id="haptics"></label>
  <label>Анимация текста<input type="checkbox" id="animate"></label>
  <label>Сохранять историю<input type="checkbox" id="remember"></label>
+ <small id="draftHint">Для продолжения прерванной расшифровки черновик хранит текст и звук до завершения или удаления.</small>
  <label>Хранить звук с микрофона<input type="checkbox" id="archive"></label>
  <label class="speedLine" for="speed">Скорость анимации<input type="range" min="0.5" max="2" step="0.25" id="speed"><output id="rate"></output></label>
  <div id="links"><button id="updates">Проверить обновления</button><button id="github">GitHub ↗</button></div>

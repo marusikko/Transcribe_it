@@ -22,7 +22,7 @@ public final class TranscriptionService extends Service {
     private static MainActivity.Session owner;
     private PowerManager.WakeLock lock;
     private WebView engine;
-    static void prepare(MainActivity.Session s){owner=s;background=!s.visible;percent=0;}
+    static void prepare(MainActivity.Session s,int initial){owner=s;background=!s.visible;percent=initial;}
     static void detach(MainActivity.Session s){if(owner==s)owner=null;}
 
     // This WebView is only a local WASM host. The Activity never schedules audio blocks.
@@ -30,6 +30,7 @@ public final class TranscriptionService extends Service {
         lock=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
                 getPackageName()+":TinyASR");
         lock.acquire(6L*60*60*1000);
+        Checkpoint checkpoint=s.checkpoint;
         WebView view=engine=new WebView(this);
         view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT,false);
         view.getSettings().setJavaScriptEnabled(true);
@@ -38,12 +39,15 @@ public final class TranscriptionService extends Service {
         view.setWebViewClient(s);
         view.addJavascriptInterface(new Object(){
             @JavascriptInterface public String params(){return config;}
-            @JavascriptInterface public void piece(String data,int value){
+            @JavascriptInterface public boolean piece(String data,int value){
+                try{if(checkpoint!=null)checkpoint.commit(data);}
+                catch(Exception e){return false;}
                 handler.post(()->{
                     if(engine!=view||owner!=s)return;
                     progress(value);
                     s.send("piece",data);
                 });
+                return true;
             }
             @JavascriptInterface public void done(boolean ok){
                 handler.post(()->{
@@ -63,7 +67,7 @@ public final class TranscriptionService extends Service {
     }
     @Override public void onTimeout(int id,int type){
         if(owner!=null){
-            owner.send("error","Android ограничил время обработки. Выберите более короткий фрагмент.");
+            owner.send("error","Android остановил обработку. При включённой истории продолжите из черновика.");
             owner.endProcessing();
         }
         stopSelf();

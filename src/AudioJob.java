@@ -8,7 +8,11 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.TimeUnit;
 
 final class AudioJob {
-    final File output;
+    volatile File output;
+    boolean persistent;
+    AudioJob(File source,boolean mic){
+        output=source;this.mic=mic;persistent=true;
+    }
     volatile boolean cancelled, stopped, paused;
     final boolean mic;
     interface Listener {

@@ -1,5 +1,5 @@
 'use strict';
-async function decodeAudio(r,{bytes,base,lang},emit) {
+async function decodeAudio(r,{bytes,base,lang,offset:resume=0},emit) {
   const get=async name=>{
     const response=await fetch(name,{signal:r.abort.signal,cache:'no-store'});
     if(!response.ok)throw Error(name);
@@ -18,7 +18,12 @@ async function decodeAudio(r,{bytes,base,lang},emit) {
   });
   const [wasm,pack,vad,para]=await Promise.all(['tinyasr.wasm','en-ru-uk.tzf.gz','silero_vad.onnx.gz','tinypar.tpar.gz'].map(get));
   await call({wasm,pack,vad,para,lang},[wasm,pack,vad,para]);
-  for(let offset=0;offset<bytes && !r.abort.signal.aborted;) {
+  // TinyASR buffers unfinished words. Replay the current window silently to
+  // rebuild that context; only new blocks can reach the durable transcript.
+  const windowSize=300*32000;
+  let segmentHasText=false;
+  let segment=resume-resume%windowSize;
+  for(let offset=segment;offset<bytes && !r.abort.signal.aborted;) {
     let pcm=await get('pcm?offset='+(base+offset));
     if(pcm.byteLength>bytes-offset)pcm=pcm.slice(0,bytes-offset);
     if(!pcm.byteLength)throw Error('Empty PCM');
@@ -33,9 +38,22 @@ async function decodeAudio(r,{bytes,base,lang},emit) {
         levels.push(Math.sqrt(sum/n)/32768);
       }
     }
-    const {text,words}=await call({pcm,last:offset>=bytes},[pcm]);
+    const end=offset>=bytes||offset%windowSize===0;
+    let {text,words}=await call({pcm,last:end},[pcm]);
+    if(segment&&text&&!segmentHasText)text=' '+text;
+    if(text)segmentHasText=true;
+    for(const word of words){
+      word.start+=segment/32000;
+      word.end+=segment/32000;
+    }
+    if(end&&offset<bytes){
+      await call({lang});
+      segment=offset;
+      segmentHasText=false;
+    }
     if(r.abort.signal.aborted)return;
 
-    emit({text,words,levels,percent:Math.floor(100*offset/bytes)});
+    if(offset<=resume)continue;
+    emit({offset,text,words,levels,percent:Math.floor(100*offset/bytes)});
   }
 }

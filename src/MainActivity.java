@@ -126,10 +126,35 @@ public final class MainActivity extends Activity {
             if(loaded)send("background",front?"0":"1");
             if(processing)TranscriptionService.visibility(!front);
         }
+        Checkpoint checkpoint;
+        @JavascriptInterface public String drafts(){return Checkpoint.list(context.getFilesDir());}
         void startProcessing(String params){
+            if(processing)return;
+            int initial=0;
+            try{
+                JSONObject p=new JSONObject(params);
+                if(p.optBoolean("resume")){
+                    long id=p.getLong("id");
+                    checkpoint=Checkpoint.open(context.getFilesDir(),id);
+                    params=checkpoint.config();
+                    p=new JSONObject(params);
+                    initial=(int)(100L*p.getLong("offset")/p.getLong("bytes"));
+                    File audio=saved(String.valueOf(id));
+                    if(audio.length()<p.getLong("base")+p.getLong("bytes"))throw new IOException();
+                    job=new AudioJob(audio,p.getBoolean("mic"));
+                    busy=true;
+                    keepAwake(true);
+                }else if(job!=null&&p.optBoolean("remember")){
+                    checkpoint=Checkpoint.create(context.getFilesDir(),p,job);
+                    params=checkpoint.config();
+                }
+            }catch(Exception e){
+                send("error","Не удалось открыть или сохранить запись. Проверьте свободное место.");
+                return;
+            }
             if(processing||job==null)return;
             processing=true;
-            TranscriptionService.prepare(this);
+            TranscriptionService.prepare(this,initial);
             try {
                 context.startForegroundService(new Intent(context,TranscriptionService.class).putExtra("params",params));
             }catch(RuntimeException e){endProcessing();send("error","Не удалось запустить службу. Откройте приложение и повторите попытку.");}
@@ -238,6 +263,7 @@ public final class MainActivity extends Activity {
         }
         void keepAwake(boolean on) { web.setKeepScreenOn(on); }
         void endProcessing(){
+            if(checkpoint!=null){checkpoint.close();checkpoint=null;}
             if(processing){
                 processing=false;
                 TranscriptionService.detach(this);
@@ -252,7 +278,7 @@ public final class MainActivity extends Activity {
             player.stop();
             if (old != null) {
                 old.cancelled = true;
-                old.output.delete();
+                if(!old.persistent)old.output.delete();
             }
             keepAwake(false);
         }
@@ -312,7 +338,7 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void action(String name,String value) {
             main.post(() -> {
-                if (closed || (host == null && !java.util.Arrays.asList("archive","clear","processed").contains(name))) return;
+                if (closed || (host == null && !java.util.Arrays.asList("archive","clear","processed","dropDraft","keepAudio").contains(name))) return;
                 try {
                     switch (name) {
                         case "support":
@@ -364,6 +390,10 @@ public final class MainActivity extends Activity {
                             break;
                         }
                         case "quiet":player.stop();break;
+                        case "dropDraft": case "keepAudio":
+                            new android.util.AtomicFile(Checkpoint.path(context.getFilesDir(),Long.parseLong(value))).delete();
+                            if(name.equals("dropDraft"))saved(value).delete();
+                            break;
                         case "archive":
                             if(job!=null && job.mic && !job.output.renameTo(saved(value)))send("lost",value);
                             break;

@@ -2,6 +2,6 @@
 <script src="pipeline.js"></script>
 <script>
 const job={abort:new AbortController()};
-decodeAudio(job,JSON.parse(Engine.params()),piece=>Engine.piece(JSON.stringify(piece),piece.percent))
+decodeAudio(job,JSON.parse(Engine.params()),piece=>{if(!Engine.piece(JSON.stringify(piece),piece.percent))throw Error("Checkpoint");})
   .then(()=>Engine.done(true),()=>Engine.done(false));
 </script>

@@ -57,12 +57,36 @@ function ask(title,description,label,yes) {
   sheet('confirm',title);
 }
 function historyItems() { return JSON.parse(localStorage.getItem('history')||'[]'); }
+const removedDrafts=new Set();
+function removeDraft(id,keep=false){
+  removedDrafts.add(id);
+  action(keep?'keepAudio':'dropDraft',id);
+}
+function recover(){
+  if(!Phone.drafts)return [];
+  const drafts=[];
+  for(const d of JSON.parse(Phone.drafts())){
+    if(removedDrafts.has(d.id))continue;
+    const item={id:d.id,text:d.text,duration:d.bytes/32000,lang:d.lang,saved:true,audio:false};
+    if(d.offset===d.bytes&&d.text.trim()){
+      item.audio=!!(d.mic&&d.archive&&!d.missing);
+      const old=historyItems();
+      if(old.some(x=>x.id===item.id)||storeHistory([item,...old])){
+        removeDraft(d.id,item.audio);
+        continue;
+      }
+    }
+    drafts.push({...item,draft:true,...d,percent:Math.floor(d.offset*100/d.bytes)});
+  }
+  return drafts;
+}
 function storeHistory(items) {
   try {
     const next=items.slice(0,50);
     const removed=historyItems().filter(x=>x.audio&&!next.some(y=>y.id===x.id&&y.audio));
     localStorage.setItem('history',JSON.stringify(next));
     removed.forEach(x=>action('erase',x.id));
+    return true;
   }
   catch(e) {
     if(note && !historyItems().some(x=>x.id===note.id) && note.audio) {
@@ -75,13 +99,15 @@ function remember() {
   if(!note || !note.saved) return;
   const items = historyItems().filter(x=>x.id!==note.id);
   if(note.text.trim()||note.audio) items.unshift(note);
-  storeHistory(items);
+  return storeHistory(items);
 }
 function review(item) {
   note=item;
+  one('#result h1').textContent=item.draft?'Черновик · '+item.percent+'%':'Готово.';
+  $('resume').hidden=!item.draft||item.missing||item.offset>=item.bytes;
   $('audioRow').hidden=!note.audio;
   if(note.audio)loadSaved(note);
-  $('text').readOnly=false;
+  $('text').readOnly=!!note.draft;
   $('result').insertBefore($('text'),one('#result footer'));
   $('text').value=note.text;
   $('duration').textContent=languages[note.lang]+' · '+time(note.duration);
@@ -129,13 +155,15 @@ function swipeEntry(row,button,remove) {
   },true);
 }
 function historyList() {
-  const box=one('#history .list'), items=historyItems();
+  const drafts=recover();
+  const box=one('#history .list'), items=[...drafts,...historyItems().filter(x=>!drafts.some(d=>d.id===x.id))].sort((a,b)=>b.id-a.id);
   box.replaceChildren();
   $('clearHistory').hidden=!items.length;
   $('clearHistory').onclick=()=>{
     const count=items.length;
     const noun=count%10===1&&count!==11?'запись':count%10>=2&&count%10<=4&&(count<12||count>14)?'записи':'записей';
     ask('Удалить все записи?',`В истории ${count} ${noun}. Удалятся все расшифровки и сохранённый в приложении звук. Исходные файлы останутся на телефоне.\n\nЭто действие нельзя отменить.`,'Удалить всё',()=>{
+      drafts.forEach(d=>removeDraft(d.id));
       storeHistory([]);
       note=null;
       $('text').value='';
@@ -155,16 +183,18 @@ function historyList() {
     const row=document.createElement('div'), open=document.createElement('button'), del=document.createElement('button');
     row.className='entry';
     const title=document.createElement('span'), info=document.createElement('small');
-    title.textContent=(item.audio?'▷  ':'')+(item.text.slice(0,90)||'Запись');
+    title.textContent=(item.draft?'Черновик '+item.percent+'% · ':'')+(item.audio?'▷  ':'')+(item.text.slice(0,90)||'Запись');
     info.textContent=new Date(item.id).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+time(item.duration);
+    if(item.draft)info.textContent=item.missing?'Аудио недоступно':time(item.offset/32000)+' из '+time(item.duration)+' · '+languages[item.lang];
     open.append(title,info);
     open.onclick=()=>review(item);
     del.className='round';
     del.setAttribute('aria-label','Удалить расшифровку');
     del.innerHTML='<svg><use href="#bin"/></svg>';
     del.onclick=()=>{
-      ask('Удалить запись?',item.audio?'Текст и аудио будут удалены без возможности восстановления.':'Текст будет удалён из истории без возможности восстановления.','Удалить',()=>{
-      storeHistory(items.filter(x=>x.id!==item.id));
+      ask('Удалить запись?',(item.audio||item.draft)?'Текст и аудио будут удалены без возможности восстановления.':'Текст будет удалён из истории без возможности восстановления.','Удалить',()=>{
+      if(item.draft)removeDraft(item.id);
+      storeHistory(historyItems().filter(x=>x.id!==item.id));
       historyList();
       });
       $('no').hidden=false;
@@ -202,7 +232,7 @@ for(const key of ['haptics','animate','remember','archive']) {
 $('speed').value=options.speed;
 $('rate').textContent=options.speed+'×';
 $('speed').oninput=()=>{options.speed=Number($('speed').value);$('rate').textContent=options.speed+'×';vibrate('tick');persist();};
-function syncArchive(){$('archive').disabled=!options.remember;}
+function syncArchive(){$('draftHint').hidden=!options.remember;$('archive').disabled=!options.remember;}
 syncArchive();
 $('recorder').onclick=()=>action('recorder');
 $('mic').onclick=()=>action('mic');
@@ -222,6 +252,10 @@ function goBack() {
     else show('home');
   } else if(screenName==='record' || screenName==='work') {
     if(run && run.done) {skip();return true;}
+    if(run?.checkpoint){
+      ask('Приостановить?', 'Текст и аудио сохранятся в истории. Вы сможете продолжить с последнего обработанного фрагмента.', 'Приостановить',()=>{cancel();show('home');});
+      return true;
+    }
     ask('Отменить?',screenName==='record'?'Аудиозапись будет удалена.':'Обработка остановится, текст не сохранится.','Да, отменить',()=>{cancel();show('home');});
   } else return false;
   return true;
@@ -393,22 +427,36 @@ function finish() {
   run=null;
   if(dialog.open)dialog.close();
   vibrate();
-  const id=Date.now(),audio=Boolean(r.mic&&options.archive&&options.remember);
-  if(audio)action('archive',id);
+  const id=r.id||Date.now(),audio=Boolean(r.mic&&r.archive&&r.remember);
+  if(audio&&!r.checkpoint)action('archive',id);
   action('clear');
   const top=$('text').scrollTop;
-  review({id,text:r.text.trim(),duration:r.duration,lang:options.lang,saved:options.remember,audio});
+  review({id,text:r.text.trim(),duration:r.duration,lang:r.lang,saved:r.remember,audio});
   $('text').scrollTop=top;
-  remember();
+  if(remember()&&r.checkpoint)removeDraft(id,audio);
 }
-async function transcribe(bytes,base=0) {
+$('resume').onclick=()=>{
+  const d=note;
+  quiet();
+  prepare('Восстанавливаю контекст');
+  run.mic=d.mic;
+  run.text=d.text;
+  skip();
+  transcribe(d.bytes,d.base,d);
+};
+async function transcribe(bytes,base=0,d=null) {
   const r=run;
   if(!r)return;
   r.duration=bytes/32000;
   r.processing=true;
   if(inBackground)skip();
-  const params={bytes,base,lang:options.lang};
-  updateStatus('Подготовка TinyASR');
+  const params={bytes,base,id:d?.id??Date.now(),lang:d?.lang??options.lang,
+    remember:d?true:options.remember,archive:d?.archive??options.archive,resume:!!d,offset:d?.offset??0};
+  Object.assign(r,params,{checkpoint:!!Phone.drafts&&params.remember});
+  one('#work .lang').textContent=languages[r.lang];
+  $('cancel').setAttribute('aria-label',r.checkpoint?'Приостановить расшифровку':'Отменить распознавание');
+  if(d)updateStatus('Восстанавливаю контекст · '+time(d.offset/32000),d.percent);
+  if(!d)updateStatus('Подготовка TinyASR');
   if(typeof Phone.isDark==='function')return action('processing',JSON.stringify(params));
   try {
     await decodeAudio(r,params,p=>appendPiece(r,p));
@@ -428,6 +476,7 @@ function appendPiece(r,{text,words,levels,percent}){
 
 }
 function completed(r){
+    if(!r.text.trim()&&r.checkpoint)removeDraft(r.id);
     if(!r.text.trim())return fail('Речь не найдена. Проверьте язык и громкость записи.');
     r.done=true;
     action("processed");
@@ -484,5 +533,6 @@ function receive(type,value) {
 window.receive=receive;
 language();applyTheme();
 let clip,playing=false;
+recover();
 action('loaded');
 

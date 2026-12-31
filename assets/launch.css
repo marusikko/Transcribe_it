@@ -31,3 +31,5 @@ body #text{-webkit-user-select:text;user-select:text}
 #toast{z-index:20;text-align:center;box-shadow:0 4px 20px #0002}
 dialog #toast{top:12px;bottom:auto;margin:0}
 @media(prefers-reduced-motion:reduce){#titleDust{display:none}}
+
+#draftHint{display:block;color:var(--sub);line-height:1.45;margin:0 0 12px}
